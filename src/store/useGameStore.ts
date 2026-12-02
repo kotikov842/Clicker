@@ -1,19 +1,24 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { BALANCE, SAVE_KEY, SAVE_VERSION, createInitialState } from '@/data/balance/gameplay';
 import { COUNTRIES, COUNTRY_MAP } from '@/data/countries/countries';
 import { BUILDING_MAP, BUILDING_MAX_LEVEL } from '@/data/buildings/buildings';
 import { CLICK_UPGRADE_MAP } from '@/data/upgrades/clickUpgrades';
 import { POLICY_MAP } from '@/data/politics/policies';
+import { GOVERNMENT_MAP } from '@/data/politics/governments';
+import { REFORM_MAP } from '@/data/politics/reforms';
+import { DECISION_MAP } from '@/data/politics/decisions';
 import { UNIT_MAP } from '@/data/equipment/units';
 import { TECH_MAP } from '@/data/techs/techs';
 import { EVENT_MAP, EVENTS } from '@/data/events/events';
 import { computeRates } from '@/services/economy';
 import { canForcePeace, counterattackChance, peaceCost, resolveBattle } from '@/services/war';
-import type { Cost, GameState, LogEntry, UnitState, UiState } from '@/types/game';
+import type { Cost, GameState, LogEntry, NewsEntry, UnitState, UiState } from '@/types/game';
 
 let logId = 1;
 let bondId = 1;
+let newsId = 1;
+let storeReady = false;
 
 export function initCountryStates(): GameState['countries'] {
   const result: GameState['countries'] = {};
@@ -27,6 +32,11 @@ export function initCountryStates(): GameState['countries'] {
       ally: false,
       tradeDeal: false,
       treaty: false,
+      sanctionsOnPlayer: false,
+      sanctionedByPlayer: false,
+      warWith: null,
+      aiLevel: 0,
+      aiWarTicks: 0,
       captureProgress: 0,
       cooldowns: {},
     };
@@ -106,6 +116,11 @@ function migrateLegacy(persisted: Record<string, unknown>): Partial<GameState> {
       ...countries[id],
       ...c,
       treaty: c.treaty ?? false,
+      sanctionsOnPlayer: c.sanctionsOnPlayer ?? false,
+      sanctionedByPlayer: c.sanctionedByPlayer ?? false,
+      warWith: c.warWith ?? null,
+      aiLevel: c.aiLevel ?? 0,
+      aiWarTicks: c.aiWarTicks ?? 0,
     };
   }
 
@@ -121,7 +136,23 @@ function migrateLegacy(persisted: Record<string, unknown>): Partial<GameState> {
     techs: s.techs ?? [],
     bonds: s.bonds ?? [],
     marketPrice: s.marketPrice ?? 1,
+    government: s.government ?? base.government,
+    reforms: s.reforms ?? base.reforms,
+    decisionCooldowns: s.decisionCooldowns ?? {},
+    morale: s.morale ?? base.morale,
+    news: s.news ?? [],
+    settings: { ...base.settings, ...(s.settings ?? {}) },
   };
+}
+
+export function makeSaveData(state: GameStore): Record<string, unknown> {
+  const data: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(state)) {
+    if (key === 'tab' || key === 'selectedCountry') continue;
+    if (typeof value === 'function') continue;
+    data[key] = value;
+  }
+  return data;
 }
 
 export interface GameActions {
@@ -157,12 +188,22 @@ export interface GameActions {
   releaseCountry: (id: string) => void;
   chooseEvent: (choiceIndex: number) => void;
   dismissEvent: () => void;
+  setGovernment: (id: string) => void;
+  buyReform: (id: string) => void;
+  makeDecision: (id: string) => void;
+  imposeSanctions: (id: string) => void;
+  liftOwnSanctions: (id: string) => void;
+  toggleAutosave: () => void;
+  manualSave: () => void;
+  exportSave: () => string;
+  importSave: (json: string) => boolean;
   renameState: (name: string) => void;
   setFlag: (flag: string) => void;
   setTab: (tab: string) => void;
   selectCountry: (id: string | null) => void;
   tick: () => void;
   addLog: (text: string, kind?: LogEntry['kind']) => void;
+  addNews: (text: string, kind?: NewsEntry['kind']) => void;
   resetGame: () => void;
 }
 
@@ -210,6 +251,12 @@ export const useGameStore = create<GameStore>()(
         return (get().countries[id]?.cooldowns[action] ?? 0) > 0;
       }
 
+      function addNews(text: string, kind: NewsEntry['kind'] = 'politics') {
+        set((s) => ({
+          news: [{ id: newsId++, text, kind, time: Date.now() }, ...s.news].slice(0, 60),
+        }));
+      }
+
       return {
         ...createInitialState(),
         countries: initCountryStates(),
@@ -217,6 +264,7 @@ export const useGameStore = create<GameStore>()(
         selectedCountry: null,
 
         addLog,
+        addNews,
 
         setTab: (tab) => set(() => ({ tab })),
         selectCountry: (id) => set(() => ({ selectedCountry: id })),
@@ -425,7 +473,16 @@ export const useGameStore = create<GameStore>()(
           const c = get().countries[id];
           if (!def || !c || c.atWar || c.controlled) return;
           updateCountry(id, { atWar: true, ally: false, tradeDeal: false, treaty: false, attitude: clamp(c.attitude - 30, -100, 100) });
+          set((st) => ({
+            countries: Object.fromEntries(
+              Object.entries(st.countries).map(([cid, cc]) => [
+                cid,
+                cid === id ? cc : { ...cc, attitude: clamp(cc.attitude - 3, -100, 100) },
+              ]),
+            ),
+          }));
           addLog(`⚠ Война объявлена: ${def.name}!`, 'war');
+          addNews(`⚔ ${get().profile.name} объявляет войну ${def.name}!`, 'war');
         },
 
         attackCountry: (id) => {
@@ -442,6 +499,7 @@ export const useGameStore = create<GameStore>()(
               ...st.resources,
               stability: Math.max(0, st.resources.stability - BALANCE.attackStabilityCost),
             },
+            morale: clamp(st.morale + (result.win ? BALANCE.moraleWinGain : -BALANCE.moraleLossHit), 10, 100),
             battlesWon: st.battlesWon + (result.win ? 1 : 0),
             battlesLost: st.battlesLost + (result.win ? 0 : 1),
             units: Object.fromEntries(
@@ -466,6 +524,7 @@ export const useGameStore = create<GameStore>()(
                 profile: { ...st.profile, territory: st.profile.territory + def.territory },
               }));
               addLog(`🏆 ${def.name} переходит под ваш контроль (+${def.territory} тыс. км²). Дань идёт в казну!`, 'good');
+              addNews(`🏴 ${get().profile.name} устанавливает контроль над ${def.name} (+${def.territory} тыс. км²).`, 'territory');
             } else {
               addLog(`Победа над ${def.name}: захват ${Math.round(result.captureGain)}%.`, 'war');
             }
@@ -487,6 +546,7 @@ export const useGameStore = create<GameStore>()(
           if (!forced && get().resources.money < cost) return;
           if (!forced) pay({ money: cost });
           updateCountry(id, { atWar: false, captureProgress: 0, attitude: clamp(c.attitude + 10, -100, 100) });
+          addNews(`🕊 Мирный договор подписан: ${get().profile.name} и ${def.name} прекращают войну.`, 'war');
           addLog(forced
             ? `${def.name} принимает мир на ваших условиях.`
             : `Мир с ${def.name} куплен за ${Math.round(cost)} денег.`, 'war');
@@ -528,6 +588,7 @@ export const useGameStore = create<GameStore>()(
           pay({ influence: BALANCE.treatyCostInfluence });
           updateCountry(id, { treaty: true, cooldowns: { ...c.cooldowns, treaty: 45 } });
           addLog(`Договор о сотрудничестве подписан: ${COUNTRY_MAP[id]?.name}.`, 'good');
+          addNews(`📜 ${get().profile.name} и ${COUNTRY_MAP[id]?.name} подписывают договор о сотрудничестве.`, 'alliance');
         },
 
         makeAlliance: (id) => {
@@ -541,6 +602,7 @@ export const useGameStore = create<GameStore>()(
           pay({ influence: BALANCE.allianceCostInfluence });
           updateCountry(id, { ally: true, tradeDeal: true, treaty: true, cooldowns: { ...c.cooldowns, ally: 60 } });
           addLog(`Военный союз заключён: ${COUNTRY_MAP[id]?.name}.`, 'good');
+          addNews(`🤝 ${get().profile.name} и ${COUNTRY_MAP[id]?.name} заключают военный союз.`, 'alliance');
         },
 
         breakRelations: (id) => {
@@ -554,6 +616,7 @@ export const useGameStore = create<GameStore>()(
             attitude: -50,
           });
           addLog(`Отношения с ${def.name} разорваны.`, 'bad');
+          addNews(`✂ ${get().profile.name} разрывает отношения с ${def.name}.`, 'politics');
         },
 
         threatenCountry: (id) => {
@@ -631,6 +694,8 @@ export const useGameStore = create<GameStore>()(
               },
               units,
               countries,
+              industryProgress: Math.max(0, s.industryProgress + (e.industryProgress ?? 0)),
+              morale: e.morale !== undefined ? clamp(s.morale + e.morale, 10, 100) : s.morale,
               pendingEventId: null,
               eventCooldown: BALANCE.eventCooldownMin,
             };
@@ -639,6 +704,136 @@ export const useGameStore = create<GameStore>()(
         },
 
         dismissEvent: () => set(() => ({ pendingEventId: null, eventCooldown: BALANCE.eventCooldownMin })),
+
+        setGovernment: (id) => {
+          const def = GOVERNMENT_MAP[id];
+          if (!def || get().government === id) return;
+          if (!canAfford(def.switchCost)) return;
+          pay(def.switchCost);
+          set(() => ({ government: id }));
+          addLog(`Форма правления изменена: ${def.name}.`, 'good');
+          addNews(`🏛 ${get().profile.name} меняет форму правления: ${def.name}.`, 'politics');
+        },
+
+        buyReform: (id) => {
+          const def = REFORM_MAP[id];
+          const s = get();
+          if (!def || s.reforms.includes(id)) return;
+          if (def.minSupport !== undefined && s.resources.support < def.minSupport) {
+            addLog(`Для реформы «${def.name}» нужна поддержка ≥ ${def.minSupport}%.`, 'info');
+            return;
+          }
+          if (def.minStability !== undefined && s.resources.stability < def.minStability) {
+            addLog(`Для реформы «${def.name}» нужна стабильность ≥ ${def.minStability}%.`, 'info');
+            return;
+          }
+          if (!canAfford(def.cost)) return;
+          pay(def.cost);
+          set((st) => ({ reforms: [...st.reforms, id] }));
+          addLog(`Проведена реформа: «${def.name}».`, 'good');
+          addNews(`📋 ${s.profile.name} проводит государственную реформу: ${def.name}.`, 'politics');
+        },
+
+        makeDecision: (id) => {
+          const def = DECISION_MAP[id];
+          const s = get();
+          if (!def) return;
+          if ((s.decisionCooldowns[id] ?? 0) > 0) return;
+          if (!canAfford(def.cost)) return;
+          pay(def.cost);
+          const e = def.effects;
+          set((st) => ({
+            decisionCooldowns: { ...st.decisionCooldowns, [id]: def.cooldownSec },
+            resources: {
+              ...st.resources,
+              influence: Math.max(0, st.resources.influence + (e.influence ?? 0)),
+              stability: clamp(st.resources.stability + (e.stability ?? 0), 0, 100),
+              support: clamp(st.resources.support + (e.support ?? 0), 0, 100),
+            },
+            morale: e.morale !== undefined ? clamp(st.morale + e.morale, 10, 100) : st.morale,
+          }));
+          if (e.attitudeAll !== undefined) {
+            set((st) => ({
+              countries: Object.fromEntries(
+                Object.entries(st.countries).map(([cid, cc]) => [
+                  cid,
+                  { ...cc, attitude: clamp(cc.attitude + e.attitudeAll!, -100, 100) },
+                ]),
+              ),
+            }));
+          }
+          addLog(`Политическое решение принято: «${def.name}».`, 'good');
+          addNews(`${def.icon} ${get().profile.name}: ${def.name}.`, 'politics');
+        },
+
+        imposeSanctions: (id) => {
+          const def = COUNTRY_MAP[id];
+          const c = get().countries[id];
+          if (!def || !c || c.controlled || c.sanctionedByPlayer) return;
+          if (get().resources.influence < BALANCE.playerSanctionCostInfluence) return;
+          pay({ influence: BALANCE.playerSanctionCostInfluence });
+          updateCountry(id, {
+            sanctionedByPlayer: true,
+            attitude: clamp(c.attitude - 25, -100, 100),
+            strength: Math.max(1, c.strength * (1 - BALANCE.playerSanctionStrengthCut)),
+          });
+          set((st) => ({
+            countries: Object.fromEntries(
+              Object.entries(st.countries).map(([cid, cc]) => [
+                cid,
+                cid === id ? cc : { ...cc, attitude: clamp(cc.attitude - 2, -100, 100) },
+              ]),
+            ),
+          }));
+          addLog(`Санкции введены против ${def.name}: их армия ослаблена.`, 'info');
+          addNews(`⛔ ${get().profile.name} вводит санкции против ${def.name}.`, 'sanctions');
+        },
+
+        liftOwnSanctions: (id) => {
+          const def = COUNTRY_MAP[id];
+          const c = get().countries[id];
+          if (!def || !c || !c.sanctionedByPlayer) return;
+          updateCountry(id, { sanctionedByPlayer: false, attitude: clamp(c.attitude + 8, -100, 100) });
+          addLog(`Санкции против ${def.name} отменены. Отношение улучшилось.`, 'info');
+          addNews(`🕊 Санкции против ${def.name} отменены.`, 'sanctions');
+        },
+
+        toggleAutosave: () => set((s) => ({ settings: { ...s.settings, autosaveOn: !s.settings.autosaveOn } })),
+
+        manualSave: () => {
+          try {
+            const payload = JSON.stringify({ state: makeSaveData(get()), version: SAVE_VERSION });
+            localStorage.setItem(SAVE_KEY, payload);
+            addLog('💾 Игра сохранена вручную.', 'good');
+          } catch {
+            addLog('Не удалось сохранить игру.', 'bad');
+          }
+        },
+
+        exportSave: () => JSON.stringify({ state: makeSaveData(get()), version: SAVE_VERSION }, null, 2),
+
+        importSave: (json) => {
+          try {
+            const parsed = JSON.parse(json) as { state?: Record<string, unknown>; version?: number } | null;
+            if (!parsed || typeof parsed !== 'object' || typeof parsed.version !== 'number') return false;
+            if (parsed.version > SAVE_VERSION) return false;
+            const raw = (parsed.state ?? parsed) as Record<string, unknown>;
+            if (!raw || typeof raw !== 'object' || !('resources' in raw) || !('countries' in raw)) return false;
+            const migrated = parsed.version < SAVE_VERSION
+              ? migrateLegacy(raw)
+              : (raw as Partial<GameState>);
+            set((st) => ({
+              ...st,
+              ...migrated,
+              countries: { ...initCountryStates(), ...(migrated.countries ?? {}) },
+              version: SAVE_VERSION,
+            }));
+            addLog('Сохранение загружено. Продолжаем правление!', 'good');
+            return true;
+          } catch {
+            return false;
+          }
+        },
 
         renameState: (name) => set((s) => ({ profile: { ...s.profile, name: name.slice(0, 40) || s.profile.name } })),
         setFlag: (flag) => set((s) => ({ profile: { ...s.profile, flag: flag.slice(0, 4) || s.profile.flag } })),
@@ -665,6 +860,21 @@ export const useGameStore = create<GameStore>()(
           if (bankruptcy) stability -= 4 * logicDt;
           stability = clamp(stability, 0, 100);
           const crisis = stability <= 0;
+
+          const decisionCooldowns = { ...s.decisionCooldowns };
+          for (const key of Object.keys(decisionCooldowns)) {
+            if (decisionCooldowns[key] > 0) decisionCooldowns[key] = Math.max(0, decisionCooldowns[key] - logicDt);
+          }
+
+          const warsCount = Object.values(s.countries).filter((c) => c.atWar).length;
+          const moraleTarget = clamp(
+            50 + (support - 50) * BALANCE.moraleFromSupportShare - warsCount * 10,
+            10,
+            100,
+          );
+          let morale = s.morale + clamp(moraleTarget - s.morale, -1, 1) * BALANCE.moraleDriftPerSec * logicDt;
+          if (bankruptcy) morale -= 2 * logicDt;
+          morale = clamp(morale, 10, 100);
 
           const population = s.profile.population
             * (1 + BALANCE.populationGrowthPerSec * (stability / 100) * dt);
@@ -700,6 +910,126 @@ export const useGameStore = create<GameStore>()(
               }
             }
             countries[id] = nc;
+          }
+
+          const aiNews: Array<{ text: string; kind: NewsEntry['kind'] }> = [];
+          if (s.tickCount > 5) {
+            const ids = Object.keys(countries);
+            const atWarWithPlayer = ids.filter((i) => countries[i]?.atWar);
+            for (const id of ids) {
+              const def = COUNTRY_MAP[id];
+              const c = countries[id];
+              if (!def || !c || c.controlled) continue;
+              if (Math.random() >= BALANCE.aiTickChancePerSec * logicDt * 10) continue;
+              const nc = { ...c, cooldowns: { ...c.cooldowns } };
+
+              const growth = def.personality === 'aggressive' ? 1.2 : def.personality === 'friendly' ? 0.8 : 1;
+              nc.aiLevel = c.aiLevel + BALANCE.aiEconomyGrowthPerTick * growth;
+              nc.strength = Math.max(
+                1,
+                def.baseStrength
+                  * (1 + nc.aiLevel * BALANCE.aiStrengthPerAiLevel)
+                  * (nc.sanctionedByPlayer ? 1 - BALANCE.playerSanctionStrengthCut : 1),
+              );
+
+              if (!nc.atWar && Math.abs(nc.attitude - def.startingAttitude) > 1) {
+                const step = Math.min(BALANCE.aiRelationDriftPerTick, Math.abs(nc.attitude - def.startingAttitude));
+                nc.attitude += nc.attitude < def.startingAttitude ? step : -step;
+              }
+
+              if (!nc.sanctionsOnPlayer && nc.attitude <= BALANCE.aiSanctionsAttitude) {
+                nc.sanctionsOnPlayer = true;
+                aiNews.push({ text: `⛔ ${def.name} вводит санкции против ${s.profile.name}!`, kind: 'sanctions' });
+              } else if (nc.sanctionsOnPlayer && nc.attitude >= BALANCE.aiLiftSanctionsAttitude) {
+                nc.sanctionsOnPlayer = false;
+                aiNews.push({ text: `🕊 ${def.name} отменяет санкции против ${s.profile.name}.`, kind: 'sanctions' });
+              }
+
+              if (def.personality !== 'aggressive' && !nc.warWith && !nc.atWar && Math.random() < BALANCE.aiAllianceChance) {
+                const partners = ids.filter((i) => {
+                  const t = countries[i];
+                  return i !== id && t && !t.controlled && !t.warWith && !t.atWar;
+                });
+                const partner = partners[Math.floor(Math.random() * partners.length)];
+                if (partner) {
+                  nc.attitude = clamp(nc.attitude + 5, -100, 100);
+                  aiNews.push({ text: `🤝 ${def.name} и ${COUNTRY_MAP[partner]?.name} заключают союз.`, kind: 'alliance' });
+                }
+              }
+
+              if (def.personality === 'aggressive' && !nc.warWith && !nc.atWar && Math.random() < 0.08) {
+                const targets = ids.filter((i) => {
+                  const t = countries[i];
+                  return i !== id && t && !t.controlled && !t.warWith && !t.atWar && t.strength < nc.strength;
+                });
+                const target = targets[Math.floor(Math.random() * targets.length)];
+                if (target) {
+                  nc.warWith = target;
+                  nc.aiWarTicks = 0;
+                  countries[target] = { ...countries[target], warWith: id };
+                  aiNews.push({ text: `⚔ ${def.name} начинает войну против ${COUNTRY_MAP[target]?.name}!`, kind: 'war' });
+                }
+              }
+
+              if (nc.warWith) {
+                const enemyId = nc.warWith;
+                nc.aiWarTicks += 1;
+                const enemy = countries[enemyId];
+                if (!enemy) {
+                  nc.warWith = null;
+                } else if (nc.aiWarTicks >= BALANCE.aiWarEndMinTicks + Math.random() * 40) {
+                  const ncWins = nc.strength * (0.8 + Math.random() * 0.4) >= enemy.strength * (0.8 + Math.random() * 0.4);
+                  if (ncWins) {
+                    nc.strength = Math.round(nc.strength * 1.1);
+                    countries[enemyId] = {
+                      ...enemy,
+                      warWith: null,
+                      strength: Math.max(1, Math.round(enemy.strength * (1 - BALANCE.aiWarLoserStrengthCut))),
+                    };
+                    aiNews.push({ text: `🏴 ${def.name} побеждает в войне против ${COUNTRY_MAP[enemyId]?.name}.`, kind: 'territory' });
+                  } else {
+                    nc.strength = Math.max(1, Math.round(nc.strength * (1 - BALANCE.aiWarLoserStrengthCut)));
+                    countries[enemyId] = { ...enemy, warWith: null, strength: Math.round(enemy.strength * 1.1) };
+                    aiNews.push({ text: `🛡 ${COUNTRY_MAP[enemyId]?.name} отражает агрессию ${def.name}.`, kind: 'territory' });
+                  }
+                  nc.warWith = null;
+                  nc.aiWarTicks = 0;
+                }
+              }
+
+              if (
+                def.personality === 'aggressive'
+                && !nc.atWar
+                && !nc.warWith
+                && nc.attitude <= BALANCE.aiWarOnPlayerAttitude
+                && nc.strength > rates.armyPower * BALANCE.aiWarOnPlayerPowerRatio
+                && Math.random() < 0.15
+              ) {
+                nc.atWar = true;
+                aiNews.push({ text: `⚔ ${def.name} объявляет войну ${s.profile.name}!`, kind: 'war' });
+              }
+
+              if (
+                def.personality === 'aggressive'
+                && !nc.atWar
+                && !nc.warWith
+                && nc.attitude <= BALANCE.aiJoinWarAttitude
+                && atWarWithPlayer.length > 0
+                && Math.random() < 0.2
+              ) {
+                const targetId = atWarWithPlayer[Math.floor(Math.random() * atWarWithPlayer.length)];
+                const target = countries[targetId];
+                if (target) {
+                  countries[targetId] = { ...target, strength: Math.round(target.strength + nc.strength * 0.3) };
+                  aiNews.push({
+                    text: `⚔ ${def.name} вступает в войну на стороне ${COUNTRY_MAP[targetId]?.name} против ${s.profile.name}.`,
+                    kind: 'war',
+                  });
+                }
+              }
+
+              countries[id] = nc;
+            }
           }
 
           const maturedBonds = s.bonds.filter((b) => b.maturesAt <= now);
@@ -760,6 +1090,8 @@ export const useGameStore = create<GameStore>()(
               support,
             },
             countries,
+            decisionCooldowns,
+            morale,
             bonds: activeBonds,
             marketPrice,
             pendingEventId,
@@ -767,6 +1099,8 @@ export const useGameStore = create<GameStore>()(
             electionTimer,
             crisisCount,
           }));
+
+          for (const n of aiNews) addNews(n.text, n.kind);
 
           if (crisis) {
             set((st) => ({
@@ -802,20 +1136,22 @@ export const useGameStore = create<GameStore>()(
     {
       name: SAVE_KEY,
       version: SAVE_VERSION,
+      storage: createJSONStorage(() => {
+        const ls = typeof localStorage !== 'undefined' ? localStorage : undefined;
+        return {
+          getItem: (name: string) => (ls ? ls.getItem(name) : null),
+          setItem: (name: string, value: string) => {
+            if (ls && storeReady && useGameStore.getState().settings.autosaveOn) ls.setItem(name, value);
+          },
+          removeItem: (name: string) => ls?.removeItem(name),
+        };
+      }),
       migrate: (persisted, version) => {
         if (!persisted || typeof persisted !== 'object') return persisted as unknown as GameStore;
         if (version < SAVE_VERSION) return migrateLegacy(persisted as Record<string, unknown>);
         return persisted as unknown as GameStore;
       },
-      partialize: (state) => {
-        const data: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(state)) {
-          if (key === 'tab' || key === 'selectedCountry') continue;
-          if (typeof value === 'function') continue;
-          data[key] = value;
-        }
-        return data as unknown as GameStore;
-      },
+      partialize: (state) => makeSaveData(state) as unknown as GameStore,
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<GameState>;
         const merged: GameState = {
@@ -828,13 +1164,27 @@ export const useGameStore = create<GameStore>()(
           if (c.baseStrength === undefined) c.baseStrength = COUNTRY_MAP[id].baseStrength;
           if (c.strength === undefined) c.strength = c.baseStrength;
           if (c.treaty === undefined) c.treaty = false;
+          if (c.sanctionsOnPlayer === undefined) c.sanctionsOnPlayer = false;
+          if (c.sanctionedByPlayer === undefined) c.sanctionedByPlayer = false;
+          if (c.warWith === undefined) c.warWith = null;
+          if (c.aiLevel === undefined) c.aiLevel = 0;
+          if (c.aiWarTicks === undefined) c.aiWarTicks = 0;
         }
+        if (merged.government === undefined) merged.government = current.government;
+        if (merged.reforms === undefined) merged.reforms = current.reforms;
+        if (merged.decisionCooldowns === undefined) merged.decisionCooldowns = {};
+        if (merged.morale === undefined) merged.morale = current.morale;
+        if (merged.news === undefined) merged.news = [];
+        if (merged.settings === undefined) merged.settings = current.settings;
         return { ...current, ...merged };
       },
       onRehydrateStorage: () => (state) => {
+        storeReady = true;
         if (!state) return;
         state.addLog('Игра загружена. Продолжаем правление!', 'info');
       },
     },
   ),
 );
+
+storeReady = true;

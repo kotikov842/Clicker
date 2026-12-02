@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from '@/app/App';
+import { useGameStore } from '@/store/useGameStore';
 import '@/styles/global.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -8,3 +9,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <App />
   </React.StrictMode>,
 );
+
+if (typeof window !== 'undefined') {
+  (window as unknown as Record<string, unknown>).__store = useGameStore;
+}

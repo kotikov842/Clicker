@@ -1,6 +1,8 @@
 import { BALANCE } from '@/data/balance/gameplay';
 import { BUILDINGS } from '@/data/buildings/buildings';
 import { POLICY_MAP } from '@/data/politics/policies';
+import { GOVERNMENT_MAP } from '@/data/politics/governments';
+import { REFORM_MAP } from '@/data/politics/reforms';
 import { UNITS } from '@/data/equipment/units';
 import { COUNTRY_MAP } from '@/data/countries/countries';
 import { CLICK_UPGRADE_MAP } from '@/data/upgrades/clickUpgrades';
@@ -18,6 +20,7 @@ export interface EconomyRates {
   armyPower: number;
   armyDefense: number;
   armySupply: number;
+  sanctionsCount: number;
   armyUpkeep: number;
   warUpkeep: number;
   tributePerSec: number;
@@ -63,13 +66,30 @@ export function unitMultiplier(level: number): number {
 export function computeRates(state: GameState): EconomyRates {
   const tech = techEffects(state);
   const activePolicies = state.policies.map((id) => POLICY_MAP[id]).filter(Boolean);
+  const government = GOVERNMENT_MAP[state.government];
+  const reforms = state.reforms.map((id) => REFORM_MAP[id]).filter(Boolean);
 
-  const moneyMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.moneyMult ?? 0), 0) + tech.moneyMult);
-  const influenceMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.influenceMult ?? 0), 0) + tech.influenceMult);
-  const materielMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.materielMult ?? 0), 0) + tech.materielMult);
-  const researchMult = (1 + tech.researchMult);
-  const armyMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.armyMult ?? 0), 0) + tech.armyMult);
+  const moneyMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.moneyMult ?? 0), 0)
+    + tech.moneyMult
+    + (government?.effects.moneyMult ?? 0)
+    + reforms.reduce((s, r) => s + (r.effects.moneyMult ?? 0), 0));
+  const influenceMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.influenceMult ?? 0), 0)
+    + tech.influenceMult
+    + (government?.effects.influenceMult ?? 0)
+    + reforms.reduce((s, r) => s + (r.effects.influenceMult ?? 0), 0));
+  const materielMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.materielMult ?? 0), 0)
+    + tech.materielMult
+    + reforms.reduce((s, r) => s + (r.effects.materielMult ?? 0), 0));
+  const researchMult = (1 + tech.researchMult
+    + (government?.effects.researchMult ?? 0)
+    + reforms.reduce((s, r) => s + (r.effects.researchMult ?? 0), 0));
+  const armyMult = (1 + activePolicies.reduce((s, p) => s + (p.effects.armyMult ?? 0), 0)
+    + tech.armyMult
+    + (government?.effects.armyMult ?? 0)
+    + reforms.reduce((s, r) => s + (r.effects.armyMult ?? 0), 0));
   const defenseMult = (1 + tech.defenseMult);
+  const supplyMult = (1 + reforms.reduce((s, r) => s + (r.effects.supplyMult ?? 0), 0));
+  const upkeepReduction = reforms.reduce((s, r) => s + (r.effects.upkeepReduction ?? 0), 0);
 
   let grossMoney = 0;
   let influence = 0.2;
@@ -119,13 +139,22 @@ export function computeRates(state: GameState): EconomyRates {
   }
   armyPower *= armyMult;
   armyDefense *= defenseMult;
+  armySupply *= supplyMult;
+  armyUpkeep *= 1 - Math.min(0.5, upkeepReduction);
 
   let warUpkeep = 0;
   for (const c of Object.values(state.countries)) {
     if (c.atWar) warUpkeep += c.baseStrength * BALANCE.warUpkeepPerEnemyStrength;
   }
 
-  const incomeTotal = grossMoney * taxMult * moneyMult + tribute + treatyIncome + tradeBonus;
+  let sanctionsCount = 0;
+  for (const c of Object.values(state.countries)) {
+    if (c.sanctionsOnPlayer && !c.controlled) sanctionsCount += 1;
+  }
+  const sanctionPenalty = Math.min(0.4, sanctionsCount * BALANCE.sanctionIncomePenalty);
+
+  const incomeTotal = (grossMoney * taxMult * moneyMult + tribute + treatyIncome + tradeBonus)
+    * (1 - sanctionPenalty);
   const expensesTotal = armyUpkeep + warUpkeep;
   const moneyPerSec = incomeTotal - expensesTotal;
 
@@ -137,6 +166,8 @@ export function computeRates(state: GameState): EconomyRates {
   }
   supportTarget += tech.supportTarget;
   stabilityTarget += tech.stabilityTarget;
+  supportTarget += (government?.effects.supportTarget ?? 0) + reforms.reduce((s, r) => s + (r.effects.supportTarget ?? 0), 0);
+  stabilityTarget += (government?.effects.stabilityTarget ?? 0) + reforms.reduce((s, r) => s + (r.effects.stabilityTarget ?? 0), 0);
   if (warUpkeep > 0) stabilityTarget -= 12;
 
   const annualIncome = (grossMoney * taxMult + tribute + treatyIncome + tradeBonus) * moneyMult;
@@ -152,6 +183,7 @@ export function computeRates(state: GameState): EconomyRates {
     armyPower,
     armyDefense,
     armySupply,
+    sanctionsCount,
     armyUpkeep,
     warUpkeep,
     tributePerSec: tribute,

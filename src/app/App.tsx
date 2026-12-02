@@ -9,6 +9,8 @@ import { CountryPanel } from '@/features/country/CountryPanel';
 import { MilitaryPanel } from '@/features/military/MilitaryPanel';
 import { DiplomacyPanel } from '@/features/diplomacy/DiplomacyPanel';
 import { PoliticsPanel } from '@/features/politics/PoliticsPanel';
+import { WorldPanel } from '@/features/world/WorldPanel';
+import { SettingsPanel } from '@/features/settings/SettingsPanel';
 import { MapPanel } from '@/features/world-map/WorldMap';
 import { EventModal } from '@/features/events/EventModal';
 import { LogPanel } from '@/features/events/LogPanel';
@@ -23,7 +25,9 @@ const TABS = [
   { id: 'map', label: '🗺 Карта' },
   { id: 'diplomacy', label: '🤝 Дипломатия' },
   { id: 'politics', label: '⚖ Политика' },
+  { id: 'world', label: '📰 Мир' },
   { id: 'log', label: '📜 Журнал' },
+  { id: 'settings', label: '⚙ Настройки' },
 ] as const;
 
 export function App() {
@@ -122,7 +126,9 @@ export function App() {
         {tab === 'map' && <MapPanel />}
         {tab === 'diplomacy' && <DiplomacyPanel />}
         {tab === 'politics' && <PoliticsPanel />}
+        {tab === 'world' && <WorldPanel />}
         {tab === 'log' && <LogPanel />}
+        {tab === 'settings' && <SettingsPanel />}
       </main>
 
       <EventModal />

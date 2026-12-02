@@ -1,4 +1,4 @@
-import { COUNTRIES } from '@/data/countries/countries';
+import { COUNTRIES, COUNTRY_MAP } from '@/data/countries/countries';
 import { BALANCE } from '@/data/balance/gameplay';
 import { canForcePeace, peaceCost } from '@/services/war';
 import { formatNumber } from '@/services/format';
@@ -18,6 +18,8 @@ export function DiplomacyPanel() {
   const threatenCountry = useGameStore((s) => s.threatenCountry);
   const releaseCountry = useGameStore((s) => s.releaseCountry);
   const offerPeace = useGameStore((s) => s.offerPeace);
+  const imposeSanctions = useGameStore((s) => s.imposeSanctions);
+  const liftOwnSanctions = useGameStore((s) => s.liftOwnSanctions);
 
   const openId = selectedCountry;
 
@@ -53,6 +55,9 @@ export function DiplomacyPanel() {
                 {c.treaty && <span className="badge badge--trade">ДОГОВОР</span>}
                 {c.tradeDeal && !c.treaty && <span className="badge badge--trade">ТОРГОВЛЯ</span>}
                 {c.controlled && <span className="badge badge--controlled">ДАННИК</span>}
+                {c.sanctionedByPlayer && <span className="badge badge--sanctions">САНКЦИИ ОТ ВАС</span>}
+                {c.sanctionsOnPlayer && <span className="badge badge--sanctions">САНКЦИИ ПРОТИВ ВАС</span>}
+                {c.warWith && <span className="badge badge--war">ВОЙНА С {COUNTRY_MAP[c.warWith]?.name ?? '—'}</span>}
                 <span className="card__meta">Сила: {formatNumber(c.strength)}</span>
               </div>
               {c.atWar && (
@@ -91,6 +96,21 @@ export function DiplomacyPanel() {
                   {hasRelations && !c.atWar && (
                     <button type="button" className="btn btn--red btn--sm" onClick={() => breakRelations(def.id)}>
                       ✂ Разорвать отношения
+                    </button>
+                  )}
+                  {!c.controlled && !c.sanctionedByPlayer && (
+                    <button
+                      type="button"
+                      className="btn btn--red btn--sm"
+                      disabled={resources.influence < BALANCE.playerSanctionCostInfluence}
+                      onClick={() => imposeSanctions(def.id)}
+                    >
+                      ⛔ Ввести санкции ({BALANCE.playerSanctionCostInfluence} ✦)
+                    </button>
+                  )}
+                  {c.sanctionedByPlayer && (
+                    <button type="button" className="btn btn--sm" onClick={() => liftOwnSanctions(def.id)}>
+                      🕊 Отменить санкции
                     </button>
                   )}
                   {c.controlled && (

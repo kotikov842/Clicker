@@ -76,9 +76,38 @@ export const BALANCE = {
 
   gdpHoursPerYear: 8760,
   populationGrowthPerSec: 0.00002,
+
+  moraleBase: 70,
+  moraleDriftPerSec: 0.4,
+  moraleFromSupportShare: 0.5,
+  moraleWinGain: 4,
+  moraleLossHit: 7,
+  moraleAttackBonusMax: 0.25,
+  moraleCounterReductionMax: 0.35,
+  techPowerBonusPerLevel: 0.04,
+  readinessSupplyMax: 0.25,
+
+  aiTickChancePerSec: 0.05,
+  aiEconomyGrowthPerTick: 0.4,
+  aiArmyInvestChance: 0.35,
+  aiStrengthPerAiLevel: 0.01,
+  aiRelationDriftPerTick: 2,
+  aiAllianceChance: 0.06,
+  aiWarOnPlayerAttitude: -60,
+  aiWarOnPlayerPowerRatio: 1.4,
+  aiJoinWarAttitude: -45,
+  aiSanctionsAttitude: -45,
+  aiLiftSanctionsAttitude: -10,
+  sanctionIncomePenalty: 0.05,
+  playerSanctionStrengthCut: 0.12,
+  playerSanctionCostInfluence: 80,
+  aiWarEndMinTicks: 30,
+  aiWarWinnerTerritoryShare: 0.15,
+  aiWarLoserStrengthCut: 0.25,
+
 } as const;
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SAVE_KEY = 'rpdcg-save-v1';
 
 export function createInitialState(): GameState {
@@ -114,6 +143,12 @@ export function createInitialState(): GameState {
     countries: {},
     bonds: [],
     marketPrice: 1,
+    government: 'republic',
+    reforms: [],
+    decisionCooldowns: {},
+    morale: BALANCE.moraleBase,
+    news: [],
+    settings: { autosaveOn: true },
     log: [],
     pendingEventId: null,
     eventCooldown: 20,

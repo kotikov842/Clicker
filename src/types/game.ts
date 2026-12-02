@@ -44,6 +44,11 @@ export interface CountryState {
   ally: boolean;
   tradeDeal: boolean;
   treaty: boolean;
+  sanctionsOnPlayer: boolean;
+  sanctionedByPlayer: boolean;
+  warWith: string | null;
+  aiLevel: number;
+  aiWarTicks: number;
   captureProgress: number;
   cooldowns: Record<string, number>;
 }
@@ -109,6 +114,68 @@ export interface ClickUpgradeDef {
   powerAdd: number;
 }
 
+export interface GovernmentDef {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  switchCost: Cost;
+  effects: {
+    moneyMult?: number;
+    influenceMult?: number;
+    researchMult?: number;
+    armyMult?: number;
+    supportTarget?: number;
+    stabilityTarget?: number;
+  };
+}
+
+export interface ReformDef {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  cost: Cost;
+  minSupport?: number;
+  minStability?: number;
+  effects: {
+    moneyMult?: number;
+    influenceMult?: number;
+    materielMult?: number;
+    researchMult?: number;
+    armyMult?: number;
+    supplyMult?: number;
+    upkeepReduction?: number;
+    supportTarget?: number;
+    stabilityTarget?: number;
+  };
+}
+
+export interface DecisionDef {
+  id: string;
+  name: string;
+  icon: string;
+  description: string;
+  cost: Cost;
+  cooldownSec: number;
+  effects: {
+    support?: number;
+    stability?: number;
+    morale?: number;
+    attitudeAll?: number;
+    influence?: number;
+  };
+}
+
+export type NewsKind = 'war' | 'alliance' | 'politics' | 'economy' | 'territory' | 'discovery' | 'sanctions';
+
+export interface NewsEntry {
+  id: number;
+  text: string;
+  kind: NewsKind;
+  time: number;
+}
+
 export interface PolicyDef {
   id: string;
   name: string;
@@ -132,9 +199,11 @@ export interface EventChoiceEffects {
   research?: number;
   stability?: number;
   support?: number;
+  morale?: number;
   attitudeAll?: number;
   loseUnits?: number;
   strengthAll?: number;
+  industryProgress?: number;
 }
 
 export interface EventChoice {
@@ -177,6 +246,12 @@ export interface GameState {
   lastClickAt: number;
   profile: StateProfile;
   resources: Resources;
+  government: string;
+  reforms: string[];
+  decisionCooldowns: Record<string, number>;
+  morale: number;
+  news: NewsEntry[];
+  settings: SaveSettings;
   taxRate: number;
   industryProgress: number;
   buildings: Record<string, number>;
@@ -199,4 +274,8 @@ export interface GameState {
 export interface UiState {
   tab: string;
   selectedCountry: string | null;
+}
+
+export interface SaveSettings {
+  autosaveOn: boolean;
 }

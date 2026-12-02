@@ -66,6 +66,19 @@ export function WorldMap({ onPick }: { onPick: (id: string) => void }) {
               {ring === 'controlled' && (
                 <circle cx={def.mapX} cy={def.mapY} r={r + 6} fill="none" stroke="#1e56c8" strokeWidth="4" />
               )}
+              {c?.warWith && ring !== 'war' && (
+                <circle cx={def.mapX} cy={def.mapY} r={r + 10} fill="none" stroke="#d81f2a" strokeWidth="3" strokeDasharray="4 6" />
+              )}
+              {c?.sanctionedByPlayer && (
+                <text className="map-country__label" x={def.mapX + r - 2} y={def.mapY - r} textAnchor="middle">
+                  ⛔
+                </text>
+              )}
+              {c?.sanctionsOnPlayer && (
+                <text className="map-country__label" x={def.mapX - r + 2} y={def.mapY - r} textAnchor="middle">
+                  🛑
+                </text>
+              )}
               <text className="map-country__label" x={def.mapX} y={def.mapY + r + 20} textAnchor="middle">
                 {def.name}
               </text>
