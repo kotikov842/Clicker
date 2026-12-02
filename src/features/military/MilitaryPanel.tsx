@@ -36,7 +36,7 @@ export function MilitaryPanel() {
   const atWarCount = COUNTRIES.filter((c) => countries[c.id]?.atWar && !countries[c.id]?.controlled).length;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }} data-tut="army-panel">
       <Panel title="Вооружённые силы" tag="сводка" tone="red">
         <div className="stat-strip" style={{ marginBottom: 4 }}>
           <div className="stat-box">

@@ -14,15 +14,18 @@ import { EVENT_MAP, EVENTS } from '@/data/events/events';
 import { computeRates } from '@/services/economy';
 import { canForcePeace, counterattackChance, peaceCost, resolveBattle } from '@/services/war';
 import type { Cost, GameState, LogEntry, NewsEntry, UnitState, UiState } from '@/types/game';
+import type { NewGameOptions } from '@/data/balance/newGame';
+import { DIFFICULTY_MAP } from '@/data/balance/newGame';
 
 let logId = 1;
 let bondId = 1;
 let newsId = 1;
 let storeReady = false;
 
-export function initCountryStates(): GameState['countries'] {
+export function initCountryStates(excludeId?: string): GameState['countries'] {
   const result: GameState['countries'] = {};
   for (const c of COUNTRIES) {
+    if (excludeId && c.id === excludeId) continue;
     result[c.id] = {
       attitude: c.startingAttitude,
       strength: c.baseStrength,
@@ -128,6 +131,10 @@ function migrateLegacy(persisted: Record<string, unknown>): Partial<GameState> {
     ...s,
     version: SAVE_VERSION,
     profile: s.profile ?? base.profile,
+    difficulty: s.difficulty ?? base.difficulty,
+    scenarioId: s.scenarioId ?? base.scenarioId,
+    gameSpeed: s.gameSpeed ?? base.gameSpeed,
+    savesCount: s.savesCount ?? 0,
     resources,
     industryProgress: s.industryProgress ?? industryProgress,
     buildings,
@@ -188,6 +195,7 @@ export interface GameActions {
   releaseCountry: (id: string) => void;
   chooseEvent: (choiceIndex: number) => void;
   dismissEvent: () => void;
+  startNewGame: (opts: NewGameOptions) => void;
   setGovernment: (id: string) => void;
   buyReform: (id: string) => void;
   makeDecision: (id: string) => void;
@@ -800,10 +808,22 @@ export const useGameStore = create<GameStore>()(
 
         toggleAutosave: () => set((s) => ({ settings: { ...s.settings, autosaveOn: !s.settings.autosaveOn } })),
 
+        startNewGame: (opts) => {
+          set(() => ({
+            ...createInitialState(opts.countryId, opts),
+            countries: initCountryStates(opts.countryId),
+            log: [],
+            tab: 'country',
+            selectedCountry: null,
+          }));
+          addLog(`🏳 Новая партия начата: ${get().profile.name}. Удачи, лидер!`, 'info');
+        },
+
         manualSave: () => {
           try {
             const payload = JSON.stringify({ state: makeSaveData(get()), version: SAVE_VERSION });
             localStorage.setItem(SAVE_KEY, payload);
+            set((st) => ({ savesCount: st.savesCount + 1 }));
             addLog('💾 Игра сохранена вручную.', 'good');
           } catch {
             addLog('Не удалось сохранить игру.', 'bad');
@@ -843,8 +863,9 @@ export const useGameStore = create<GameStore>()(
           const s = get();
           const rawDt = (now - s.lastTick) / 1000;
           if (rawDt <= 0) return;
-          const dt = Math.min(rawDt, BALANCE.offlineCapSeconds);
-          const logicDt = Math.min(rawDt, BALANCE.logicTickCapSeconds);
+          const speed = s.gameSpeed > 0 ? s.gameSpeed : 1;
+          const dt = Math.min(rawDt * speed, BALANCE.offlineCapSeconds);
+          const logicDt = Math.min(rawDt * speed, BALANCE.logicTickCapSeconds);
           const rates = computeRates(s);
 
           const moneyAfter = s.resources.money + rates.moneyPerSec * dt;
@@ -920,7 +941,8 @@ export const useGameStore = create<GameStore>()(
               const def = COUNTRY_MAP[id];
               const c = countries[id];
               if (!def || !c || c.controlled) continue;
-              if (Math.random() >= BALANCE.aiTickChancePerSec * logicDt * 10) continue;
+              const aiSpeed = DIFFICULTY_MAP[s.difficulty]?.aiSpeedMult ?? 1;
+              if (Math.random() >= BALANCE.aiTickChancePerSec * aiSpeed * logicDt * 10) continue;
               const nc = { ...c, cooldowns: { ...c.cooldowns } };
 
               const growth = def.personality === 'aggressive' ? 1.2 : def.personality === 'friendly' ? 0.8 : 1;
@@ -1176,6 +1198,10 @@ export const useGameStore = create<GameStore>()(
         if (merged.morale === undefined) merged.morale = current.morale;
         if (merged.news === undefined) merged.news = [];
         if (merged.settings === undefined) merged.settings = current.settings;
+        if (merged.difficulty === undefined) merged.difficulty = current.difficulty;
+        if (merged.scenarioId === undefined) merged.scenarioId = current.scenarioId;
+        if (merged.gameSpeed === undefined) merged.gameSpeed = current.gameSpeed;
+        if (merged.savesCount === undefined) merged.savesCount = 0;
         return { ...current, ...merged };
       },
       onRehydrateStorage: () => (state) => {

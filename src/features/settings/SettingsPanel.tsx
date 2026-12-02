@@ -1,7 +1,11 @@
 import { useRef } from 'react';
 import { SAVE_VERSION } from '@/data/balance/gameplay';
+import { makeSaveData } from '@/store/useGameStore';
 import { formatNumber, formatTime } from '@/services/format';
 import { useGameStore } from '@/store/useGameStore';
+import { useShellStore } from '@/store/useShellStore';
+import { newSlotId, saveToSlot } from '@/services/saveSlots';
+import { sfx } from '@/services/sound';
 import { Panel, Switch } from '@/components/ui';
 
 export function SettingsPanel() {
@@ -11,6 +15,9 @@ export function SettingsPanel() {
   const exportSave = useGameStore((s) => s.exportSave);
   const importSave = useGameStore((s) => s.importSave);
   const resetGame = useGameStore((s) => s.resetGame);
+  const getState = useGameStore.getState;
+  const setPhase = useShellStore((s) => s.setPhase);
+  const resetTutorialProgress = useShellStore((s) => s.resetTutorialProgress);
 
   const startedAt = useGameStore((s) => s.startedAt);
   const totalClicks = useGameStore((s) => s.totalClicks);
@@ -23,6 +30,16 @@ export function SettingsPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const playtimeSec = Math.round((Date.now() - startedAt) / 1000);
+
+  const handleSaveToSlot = () => {
+    const meta = saveToSlot(newSlotId(), profile.name, makeSaveData(getState()));
+    if (meta) {
+      sfx('buy');
+      useGameStore.getState().addLog('💾 Партия сохранена в слот.', 'good');
+    } else {
+      useGameStore.getState().addLog('Не удалось сохранить в слот.', 'bad');
+    }
+  };
 
   const handleExport = () => {
     const blob = new Blob([exportSave()], { type: 'application/json' });
@@ -59,8 +76,11 @@ export function SettingsPanel() {
             <div className="card__name">Ручное сохранение</div>
             <div className="card__desc">Записать текущее состояние прямо сейчас.</div>
             <div className="card__row">
-              <button type="button" className="btn btn--green btn--sm" onClick={manualSave}>
+              <button type="button" className="btn btn--green btn--sm" onClick={manualSave} data-tut="save-btn">
                 💾 Сохранить сейчас
+              </button>
+              <button type="button" className="btn btn--sky btn--sm" onClick={handleSaveToSlot}>
+                🗂 Сохранить в слот
               </button>
             </div>
           </div>
@@ -116,6 +136,27 @@ export function SettingsPanel() {
             <div className="card__name">Версия формата сохранения</div>
             <div className="card__meta">v{SAVE_VERSION} (localStorage)</div>
           </div>
+        </div>
+      </Panel>
+
+      <Panel title="Обучение и меню" tag="помощь" tone="yellow">
+        <div className="card__row">
+          <button
+            type="button"
+            className="btn btn--blue btn--sm"
+            onClick={() => {
+              resetTutorialProgress();
+              useGameStore.getState().setTab('country');
+            }}
+          >
+            🎓 Пройти обучение заново
+          </button>
+          <button type="button" className="btn btn--sm" onClick={() => { sfx('open'); setPhase('menu'); }}>
+            ⌂ Выйти в главное меню
+          </button>
+        </div>
+        <div className="card__desc">
+          Обучение объясняет игру через действия. Выход в меню не сбрасывает партию — продолжите через «Продолжить».
         </div>
       </Panel>
 

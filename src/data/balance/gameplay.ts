@@ -1,4 +1,14 @@
 import type { GameState } from '@/types/game';
+import { COUNTRY_MAP } from '@/data/countries/countries';
+import {
+  DEFAULT_DIFFICULTY_ID,
+  DEFAULT_SCENARIO_ID,
+  DEFAULT_SPEED_ID,
+  DIFFICULTY_MAP,
+  SCENARIO_MAP,
+  SPEED_MAP,
+} from '@/data/balance/newGame';
+import type { NewGameOptions } from '@/data/balance/newGame';
 
 export const BALANCE = {
   clickBasePower: 1,
@@ -110,8 +120,13 @@ export const BALANCE = {
 export const SAVE_VERSION = 3;
 export const SAVE_KEY = 'rpdcg-save-v1';
 
-export function createInitialState(): GameState {
-  return {
+export function createInitialState(countryId?: string, opts?: NewGameOptions): GameState {
+  const def = countryId ? COUNTRY_MAP[countryId] : undefined;
+  const diff = DIFFICULTY_MAP[opts?.difficultyId ?? DEFAULT_DIFFICULTY_ID] ?? DIFFICULTY_MAP.normal!;
+  const speed = SPEED_MAP[opts?.speedId ?? DEFAULT_SPEED_ID] ?? SPEED_MAP.normal!;
+  const scenarioId = opts?.scenarioId ?? DEFAULT_SCENARIO_ID;
+
+  const state: GameState = {
     version: SAVE_VERSION,
     startedAt: Date.now(),
     lastTick: Date.now(),
@@ -120,18 +135,18 @@ export function createInitialState(): GameState {
     combo: 0,
     lastClickAt: 0,
     profile: {
-      name: 'Республика РПДПГ',
-      flag: '🌍',
-      territory: 250,
-      population: 10,
+      name: opts?.stateName?.trim() || def?.name || 'Республика РПДПГ',
+      flag: def?.flagEmoji ?? '🌍',
+      territory: def?.territory ?? 250,
+      population: def?.population ?? 10,
     },
     resources: {
-      money: 150,
+      money: Math.round(150 * diff.startMoneyMult),
       influence: 20,
       materiel: 0,
       research: 0,
-      stability: 60,
-      support: 55,
+      stability: Math.max(0, Math.min(100, 60 + diff.startStability)),
+      support: Math.max(0, Math.min(100, 55 + diff.startSupport)),
     },
     taxRate: 15,
     industryProgress: 0,
@@ -156,5 +171,13 @@ export function createInitialState(): GameState {
     crisisCount: 0,
     battlesWon: 0,
     battlesLost: 0,
+    difficulty: diff.id,
+    scenarioId,
+    gameSpeed: speed.mult,
+    savesCount: 0,
   };
+
+  const scenario = SCENARIO_MAP[scenarioId];
+  if (opts && scenario) scenario.apply(state);
+  return state;
 }

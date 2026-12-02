@@ -33,6 +33,14 @@ export interface CountryDef {
   tribute: number;
   territory: number;
   population: number;
+  // Данные для карточки государства. Неизвестные поля остаются undefined
+  // и показываются в интерфейсе как «не указано» — ничего не выдумываем.
+  capital?: string;
+  gdp?: number;
+  budget?: number;
+  governmentForm?: string;
+  economyType?: string;
+  flagEmoji?: string;
 }
 
 export interface CountryState {
@@ -269,6 +277,11 @@ export interface GameState {
   crisisCount: number;
   battlesWon: number;
   battlesLost: number;
+  // Настройки новой партии (влияют на симуляцию, сохраняются вместе с игрой)
+  difficulty: string;
+  scenarioId: string;
+  gameSpeed: number;
+  savesCount: number;
 }
 
 export interface UiState {

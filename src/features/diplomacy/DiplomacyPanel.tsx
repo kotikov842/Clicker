@@ -24,6 +24,7 @@ export function DiplomacyPanel() {
   const openId = selectedCountry;
 
   return (
+    <div data-tut="diplomacy-panel">
     <Panel title="Дипломатия" tag="отношения" tone="yellow">
       <div className="hint" style={{ marginBottom: 10 }}>
         Отношение (−100…100) открывает сделки ({BALANCE.tradeDealAttitudeMin}), договоры о
@@ -128,5 +129,6 @@ export function DiplomacyPanel() {
         })}
       </div>
     </Panel>
+    </div>
   );
 }

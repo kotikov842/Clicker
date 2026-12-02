@@ -7,6 +7,7 @@ import { UNITS } from '@/data/equipment/units';
 import { COUNTRY_MAP } from '@/data/countries/countries';
 import { CLICK_UPGRADE_MAP } from '@/data/upgrades/clickUpgrades';
 import { TECH_MAP } from '@/data/techs/techs';
+import { DIFFICULTY_MAP } from '@/data/balance/newGame';
 import type { GameState } from '@/types/game';
 
 export interface EconomyRates {
@@ -153,8 +154,11 @@ export function computeRates(state: GameState): EconomyRates {
   }
   const sanctionPenalty = Math.min(0.4, sanctionsCount * BALANCE.sanctionIncomePenalty);
 
+  const difficulty = DIFFICULTY_MAP[state.difficulty];
+  const difficultyIncomeMult = difficulty?.incomeMult ?? 1;
+
   const incomeTotal = (grossMoney * taxMult * moneyMult + tribute + treatyIncome + tradeBonus)
-    * (1 - sanctionPenalty);
+    * (1 - sanctionPenalty) * difficultyIncomeMult;
   const expensesTotal = armyUpkeep + warUpkeep;
   const moneyPerSec = incomeTotal - expensesTotal;
 
@@ -170,7 +174,7 @@ export function computeRates(state: GameState): EconomyRates {
   stabilityTarget += (government?.effects.stabilityTarget ?? 0) + reforms.reduce((s, r) => s + (r.effects.stabilityTarget ?? 0), 0);
   if (warUpkeep > 0) stabilityTarget -= 12;
 
-  const annualIncome = (grossMoney * taxMult + tribute + treatyIncome + tradeBonus) * moneyMult;
+  const annualIncome = (grossMoney * taxMult + tribute + treatyIncome + tradeBonus) * moneyMult * difficultyIncomeMult;
 
   return {
     moneyPerSec,

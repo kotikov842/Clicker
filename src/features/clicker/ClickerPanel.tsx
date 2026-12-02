@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { CLICK_UPGRADES } from '@/data/upgrades/clickUpgrades';
 import { formatNumber } from '@/services/format';
 import { computeClickPower } from '@/services/economy';
+import { sfx } from '@/services/sound';
 import { useGameStore } from '@/store/useGameStore';
 import { Panel } from '@/components/ui';
 
@@ -28,6 +29,7 @@ export function ClickerPanel() {
   const wrapRef = useRef<HTMLDivElement>(null);
 
   function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
+    sfx('click');
     const gain = doClick();
     const rect = wrapRef.current?.getBoundingClientRect();
     const x = rect ? e.clientX - rect.left : 0;
@@ -43,7 +45,7 @@ export function ClickerPanel() {
     <div className="card-grid">
       <Panel title="Казна государства" tag="клик">
         <div className="clicker" ref={wrapRef} style={{ position: 'relative' }}>
-          <button type="button" className="click-btn" onClick={handleClick}>
+          <button type="button" className="click-btn" onClick={handleClick} data-tut="click-btn">
             <span className="click-btn__emblem">🌍</span>
             <span className="click-btn__label">КЛИК</span>
             <span className="click-btn__gain">+{formatNumber(clickPower)} ₽</span>

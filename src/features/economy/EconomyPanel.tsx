@@ -99,7 +99,7 @@ export function EconomyPanel() {
               ? (cost.money ?? 0) / total.money
               : null;
             return (
-              <div key={b.id} className={`card${afford ? '' : ' card--locked'}`}>
+              <div key={b.id} className={`card${afford ? '' : ' card--locked'}`} data-tut="building-card">
                 <div className="card__head">
                   <span className="card__icon">{b.icon}</span>
                   <div>

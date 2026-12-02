@@ -1,7 +1,13 @@
 import { useEffect } from 'react';
 import { useGameStore } from '@/store/useGameStore';
+import { useShellStore } from '@/store/useShellStore';
 import { computeRates } from '@/services/economy';
 import { formatNumber, formatSigned } from '@/services/format';
+import { sfx } from '@/services/sound';
+import { MainMenu } from '@/features/main-menu/MainMenu';
+import { CountrySelection } from '@/features/new-game/CountrySelection';
+import { NewGameSetup } from '@/features/new-game/NewGameSetup';
+import { TutorialSystem } from '@/features/tutorial/TutorialSystem';
 import { ClickerPanel } from '@/features/clicker/ClickerPanel';
 import { EconomyPanel } from '@/features/economy/EconomyPanel';
 import { SciencePanel } from '@/features/science/SciencePanel';
@@ -30,11 +36,11 @@ const TABS = [
   { id: 'settings', label: '⚙ Настройки' },
 ] as const;
 
-export function App() {
+function GameScreen() {
   const tab = useGameStore((s) => s.tab);
   const setTab = useGameStore((s) => s.setTab);
-  const tick = useGameStore((s) => s.tick);
   const profile = useGameStore((s) => s.profile);
+  const setPhase = useShellStore((s) => s.setPhase);
 
   const money = useGameStore((s) => s.resources.money);
   const influence = useGameStore((s) => s.resources.influence);
@@ -44,13 +50,8 @@ export function App() {
   const support = useGameStore((s) => s.resources.support);
   const rates = useGameStore(computeRates);
 
-  useEffect(() => {
-    const interval = window.setInterval(() => tick(), 500);
-    return () => window.clearInterval(interval);
-  }, [tick]);
-
   return (
-    <div className="app">
+    <>
       <header className="topbar">
         <div className="topbar__stripes" aria-hidden="true" />
         <div className="topbar__inner">
@@ -59,8 +60,18 @@ export function App() {
             <span className="topbar__name">КЛИК ДЕРЖАВЫ</span>
             <span className="topbar__sub">РПДПГ · {profile.flag} {profile.name}</span>
           </h1>
-          <div className="hint" style={{ color: 'var(--sky-light)', textAlign: 'right' }}>
-            Политико-экономическая стратегия
+          <div className="topbar__right">
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={() => { sfx('open'); setPhase('menu'); }}
+              aria-label="Выйти в главное меню"
+            >
+              ⌂ Меню
+            </button>
+            <div className="hint" style={{ color: 'var(--sky-light)', textAlign: 'right' }}>
+              Политико-экономическая стратегия
+            </div>
           </div>
         </div>
       </header>
@@ -133,6 +144,32 @@ export function App() {
 
       <EventModal />
       <ToastStack />
+      <TutorialSystem />
+    </>
+  );
+}
+
+export function App() {
+  const phase = useShellStore((s) => s.phase);
+  const animationsOn = useShellStore((s) => s.menuSettings.animationsOn);
+  const uiScale = useShellStore((s) => s.menuSettings.uiScale);
+
+  useEffect(() => {
+    const tick = useGameStore.getState().tick;
+    if (phase !== 'game') return;
+    const interval = window.setInterval(() => tick(), 500);
+    return () => window.clearInterval(interval);
+  }, [phase]);
+
+  return (
+    <div
+      className={`app-shell${animationsOn ? '' : ' no-anim'}`}
+      style={{ fontSize: `${uiScale}%` }}
+    >
+      {phase === 'menu' && <MainMenu />}
+      {phase === 'selection' && <CountrySelection />}
+      {phase === 'setup' && <NewGameSetup />}
+      {phase === 'game' && <div className="app"><GameScreen /></div>}
     </div>
   );
 }

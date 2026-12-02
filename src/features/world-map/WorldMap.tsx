@@ -30,7 +30,7 @@ export function WorldMap({ onPick }: { onPick: (id: string) => void }) {
   const playerY = 300;
 
   return (
-    <div className="map-wrap">
+    <div className="map-wrap" data-tut="map-panel">
       <svg className="map-svg" viewBox="0 0 740 520" role="img" aria-label="Карта мира">
         <defs>
           <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
