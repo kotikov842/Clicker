@@ -26,11 +26,19 @@ export function Panel({
   );
 }
 
-export function CostRow({ cost, resources }: { cost: Cost; resources: { money: number; influence: number; materiel: number } }) {
+export interface ResourceSnapshot {
+  money: number;
+  influence: number;
+  materiel: number;
+  research: number;
+}
+
+export function CostRow({ cost, resources }: { cost: Cost; resources: ResourceSnapshot }) {
   const items: Array<{ key: keyof Cost; label: string; value: number; have: number }> = [];
   if (cost.money) items.push({ key: 'money', label: '₽', value: cost.money, have: resources.money });
   if (cost.influence) items.push({ key: 'influence', label: '✦', value: cost.influence, have: resources.influence });
   if (cost.materiel) items.push({ key: 'materiel', label: '⚙', value: cost.materiel, have: resources.materiel });
+  if (cost.research) items.push({ key: 'research', label: '🔬', value: cost.research, have: resources.research });
   return (
     <span className="cost">
       {items.map((it) => (

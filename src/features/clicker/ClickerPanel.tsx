@@ -41,12 +41,12 @@ export function ClickerPanel() {
 
   return (
     <div className="card-grid">
-      <Panel title="Народная поддержка" tag="кликер">
+      <Panel title="Казна государства" tag="клик">
         <div className="clicker" ref={wrapRef} style={{ position: 'relative' }}>
           <button type="button" className="click-btn" onClick={handleClick}>
-            <span className="click-btn__emblem">🏛️</span>
-            <span>ПРОВЕСТИ<br />МИТИНГ</span>
-            <span>+{formatNumber(clickPower)} ✦</span>
+            <span className="click-btn__emblem">🌍</span>
+            <span className="click-btn__label">КЛИК</span>
+            <span className="click-btn__gain">+{formatNumber(clickPower)} ₽</span>
           </button>
           {combo > 0 && <div className="combo-badge">🔥 Комбо ×{(1 + combo * 0.04).toFixed(2)}</div>}
           {floats.map((f) => (
@@ -55,30 +55,31 @@ export function ClickerPanel() {
             </span>
           ))}
           <div className="hint">
-            Всего митингов: <b>{formatNumber(totalClicks)}</b>. Быстрые клики подряд
+            Каждый клик наполняет казну деньгами и даёт немного влияния.
+            Всего кликов: <b>{formatNumber(totalClicks)}</b>. Быстрые клики подряд
             наращивают комбо-множитель.
           </div>
         </div>
       </Panel>
 
-      <Panel title="Улучшения клика" tag="влияние за клик">
+      <Panel title="Развитие клика" tag="доход за нажатие">
         <div className="card-grid">
           {CLICK_UPGRADES.map((u) => {
             const level = clickUpgrades[u.id] ?? 0;
             const cost = clickUpgradeCost(u.id);
-            const afford = resources.influence >= cost;
+            const afford = resources.money >= cost;
             return (
               <div key={u.id} className={`card${afford ? '' : ' card--locked'}`}>
                 <div className="card__head">
                   <span className="card__icon">{u.icon}</span>
                   <div>
                     <div className="card__name">{u.name}</div>
-                    <div className="card__meta">Уровень: {level}</div>
+                    <div className="card__meta">Уровень: {level} · +{u.powerAdd} ₽/клик</div>
                   </div>
                 </div>
                 <div className="card__desc">{u.description}</div>
                 <div className="card__row">
-                  <span className="cost__item">✦ {formatNumber(cost)}</span>
+                  <span className="cost__item">₽ {formatNumber(cost)}</span>
                   <button
                     type="button"
                     className="btn btn--green btn--sm"

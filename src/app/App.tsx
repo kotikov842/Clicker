@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useGameStore } from '@/store/useGameStore';
 import { computeRates } from '@/services/economy';
 import { formatNumber, formatSigned } from '@/services/format';
 import { ClickerPanel } from '@/features/clicker/ClickerPanel';
 import { EconomyPanel } from '@/features/economy/EconomyPanel';
+import { SciencePanel } from '@/features/science/SciencePanel';
+import { CountryPanel } from '@/features/country/CountryPanel';
 import { MilitaryPanel } from '@/features/military/MilitaryPanel';
 import { DiplomacyPanel } from '@/features/diplomacy/DiplomacyPanel';
 import { PoliticsPanel } from '@/features/politics/PoliticsPanel';
@@ -13,24 +15,27 @@ import { LogPanel } from '@/features/events/LogPanel';
 import { ToastStack } from '@/features/events/ToastStack';
 
 const TABS = [
-  { id: 'clicker', label: '🏛 Власть' },
+  { id: 'country', label: '🏛 Страна' },
+  { id: 'clicker', label: '🖱 Власть' },
   { id: 'economy', label: '💰 Экономика' },
-  { id: 'map', label: '🗺 Карта' },
+  { id: 'science', label: '🔬 Наука' },
   { id: 'military', label: '🎖 Армия' },
+  { id: 'map', label: '🗺 Карта' },
   { id: 'diplomacy', label: '🤝 Дипломатия' },
   { id: 'politics', label: '⚖ Политика' },
   { id: 'log', label: '📜 Журнал' },
 ] as const;
 
-type TabId = (typeof TABS)[number]['id'];
-
 export function App() {
-  const [tab, setTab] = useState<TabId>('clicker');
+  const tab = useGameStore((s) => s.tab);
+  const setTab = useGameStore((s) => s.setTab);
   const tick = useGameStore((s) => s.tick);
+  const profile = useGameStore((s) => s.profile);
 
   const money = useGameStore((s) => s.resources.money);
   const influence = useGameStore((s) => s.resources.influence);
   const materiel = useGameStore((s) => s.resources.materiel);
+  const research = useGameStore((s) => s.resources.research);
   const stability = useGameStore((s) => s.resources.stability);
   const support = useGameStore((s) => s.resources.support);
   const rates = useGameStore(computeRates);
@@ -43,12 +48,16 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <h1 className="topbar__title">
-          <img src="/logo/logo.svg" alt="РПДПГ" />
-          РПДПГ
-        </h1>
-        <div className="hint" style={{ color: 'var(--sky-light)', textAlign: 'right' }}>
-          Политическая стратегия-кликер
+        <div className="topbar__stripes" aria-hidden="true" />
+        <div className="topbar__inner">
+          <h1 className="topbar__title">
+            <img src="/logo/logo.svg" alt="РПДПГ" />
+            <span className="topbar__name">КЛИК ДЕРЖАВЫ</span>
+            <span className="topbar__sub">РПДПГ · {profile.flag} {profile.name}</span>
+          </h1>
+          <div className="hint" style={{ color: 'var(--sky-light)', textAlign: 'right' }}>
+            Политико-экономическая стратегия
+          </div>
         </div>
       </header>
 
@@ -71,6 +80,11 @@ export function App() {
           <span className="res-chip__rate res-chip__rate--plus">{formatSigned(rates.materielPerSec)}/с</span>
         </div>
         <div className="res-chip">
+          <span className="res-chip__label">Наука 🔬</span>
+          <span className="res-chip__value">{formatNumber(research)}</span>
+          <span className="res-chip__rate res-chip__rate--plus">{formatSigned(rates.researchPerSec)}/с</span>
+        </div>
+        <div className="res-chip">
           <span className="res-chip__label">Стабильность</span>
           <span className="res-chip__value">{Math.round(stability)}%</span>
         </div>
@@ -79,6 +93,12 @@ export function App() {
           <span className="res-chip__value">{Math.round(support)}%</span>
         </div>
       </div>
+
+      {rates.moneyPerSec < 0 && (
+        <div className="deficit-banner">
+          ⚠ Дефицит бюджета: {formatSigned(rates.moneyPerSec)} ₽/с. Казна сокращается!
+        </div>
+      )}
 
       <nav className="tabbar">
         {TABS.map((t) => (
@@ -94,10 +114,12 @@ export function App() {
       </nav>
 
       <main>
+        {tab === 'country' && <CountryPanel />}
         {tab === 'clicker' && <ClickerPanel />}
         {tab === 'economy' && <EconomyPanel />}
-        {tab === 'map' && <MapPanel />}
+        {tab === 'science' && <SciencePanel />}
         {tab === 'military' && <MilitaryPanel />}
+        {tab === 'map' && <MapPanel />}
         {tab === 'diplomacy' && <DiplomacyPanel />}
         {tab === 'politics' && <PoliticsPanel />}
         {tab === 'log' && <LogPanel />}

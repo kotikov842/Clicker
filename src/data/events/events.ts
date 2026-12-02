@@ -138,6 +138,60 @@ export const EVENTS: EventDef[] = [
     ],
   },
   {
+    id: 'summit',
+    title: 'Международный саммит',
+    icon: '🌍',
+    text: 'Страны приглашают вас на саммит по безопасности.',
+    choices: [
+      {
+        label: 'Участвовать',
+        hint: 'Влияние −100, отношение со всеми +10',
+        effects: { influence: -100, attitudeAll: 10 },
+      },
+      {
+        label: 'Бойкотировать',
+        hint: 'Отношение со всеми −5, поддержка +5',
+        effects: { attitudeAll: -5, support: 5 },
+      },
+    ],
+  },
+  {
+    id: 'tradeMission',
+    title: 'Торговая миссия',
+    icon: '🛳️',
+    text: 'Иностранные партнёры предлагают крупный контракт.',
+    choices: [
+      {
+        label: 'Подписать контракт',
+        hint: 'Деньги +700, материалы −30',
+        effects: { money: 700, materiel: -30 },
+      },
+      {
+        label: 'Отказаться',
+        hint: 'Влияние +50',
+        effects: { influence: 50 },
+      },
+    ],
+  },
+  {
+    id: 'spyScandal',
+    title: 'Шпионский скандал',
+    icon: '🕵️',
+    text: 'Пойманы иностранные агенты на военных объектах.',
+    choices: [
+      {
+        label: 'Выслать дипломатов',
+        hint: 'Отношение со всеми −8, стабильность +6',
+        effects: { attitudeAll: -8, stability: 6 },
+      },
+      {
+        label: 'Замять тихо',
+        hint: 'Стабильность −8, влияние +60',
+        effects: { stability: -8, influence: 60 },
+      },
+    ],
+  },
+  {
     id: 'materielSurplus',
     title: 'Излишки производства',
     icon: '📦',

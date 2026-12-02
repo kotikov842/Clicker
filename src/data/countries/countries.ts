@@ -12,6 +12,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: 45,
     personality: 'friendly',
     tribute: 1.5,
+    territory: 45,
+    population: 1.3,
   },
   {
     id: 'norgrad',
@@ -24,6 +26,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: 20,
     personality: 'neutral',
     tribute: 2,
+    territory: 320,
+    population: 5.2,
   },
   {
     id: 'ostmark',
@@ -36,6 +40,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: -20,
     personality: 'aggressive',
     tribute: 3.5,
+    territory: 180,
+    population: 4.4,
   },
   {
     id: 'southia',
@@ -48,6 +54,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: 30,
     personality: 'neutral',
     tribute: 1.5,
+    territory: 610,
+    population: 12.8,
   },
   {
     id: 'meridia',
@@ -60,6 +68,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: 40,
     personality: 'friendly',
     tribute: 2.5,
+    territory: 95,
+    population: 7.6,
   },
   {
     id: 'krasnostan',
@@ -72,6 +82,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: -10,
     personality: 'aggressive',
     tribute: 4,
+    territory: 900,
+    population: 24.5,
   },
   {
     id: 'gornia',
@@ -84,6 +96,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: 15,
     personality: 'neutral',
     tribute: 2,
+    territory: 150,
+    population: 3.1,
   },
   {
     id: 'litora',
@@ -96,6 +110,8 @@ export const COUNTRIES: CountryDef[] = [
     startingAttitude: 25,
     personality: 'neutral',
     tribute: 2,
+    territory: 33,
+    population: 0.9,
   },
 ];
 

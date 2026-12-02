@@ -743,3 +743,171 @@ h1, h2, h3 {
   display: flex;
   justify-content: flex-end;
 }
+
+/* ---------- v1.0: Header stripes ---------- */
+
+.topbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.topbar__stripes {
+  height: 10px;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--blue) 0 18px,
+    var(--yellow) 18px 30px,
+    var(--red) 30px 48px,
+    var(--sky) 48px 60px
+  );
+  border-bottom: var(--border);
+}
+
+.topbar__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.topbar__title {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.topbar__name {
+  font-size: clamp(20px, 5vw, 30px);
+  letter-spacing: 1px;
+}
+
+.topbar__sub {
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--sky-light);
+  text-shadow: 1px 1px 0 var(--black);
+}
+
+/* ---------- v1.0: Click button v2 ---------- */
+
+.click-btn__label {
+  font-size: clamp(30px, 9vw, 44px);
+  letter-spacing: 3px;
+  line-height: 1;
+}
+
+.click-btn__gain {
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  font-size: clamp(14px, 3.6vw, 18px);
+  background: var(--yellow);
+  color: var(--black);
+  border: 3px solid var(--black);
+  border-radius: 8px;
+  padding: 2px 10px;
+  text-shadow: none;
+}
+
+/* ---------- v1.0: Resbar 6 chips ---------- */
+
+@media (min-width: 720px) {
+  .resbar {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
+/* ---------- v1.0: Deficit banner ---------- */
+
+.deficit-banner {
+  margin-top: 10px;
+  background: var(--red);
+  color: var(--white);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+
+/* ---------- v1.0: Market / bonds ---------- */
+
+.market-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 2px solid var(--black);
+  border-radius: var(--radius-sm);
+  background: var(--sky-light);
+  padding: 7px 10px;
+  margin-bottom: 6px;
+}
+
+/* ---------- v1.0: Badges / cards ---------- */
+
+.badge--level {
+  background: var(--yellow);
+  color: var(--black);
+}
+
+.card--done {
+  outline: 3px solid var(--green);
+  outline-offset: -3px;
+}
+
+/* ---------- v1.0: Country editor ---------- */
+
+.text-input {
+  flex: 1;
+  min-width: 0;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 12px;
+  font-family: var(--font);
+  font-size: 15px;
+  background: var(--white);
+}
+
+.flag-btn {
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flag-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.flag-option {
+  width: 44px;
+  height: 44px;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--black);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  box-shadow: 2px 2px 0 var(--black);
+}
+
+.flag-option:active { transform: translate(2px, 2px); box-shadow: none; }
+
+.flag-option--active {
+  background: var(--yellow);
+  outline: 3px solid var(--blue);
+  outline-offset: -3px;
+}
