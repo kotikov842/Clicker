@@ -10,6 +10,7 @@ import { PoliticsPanel } from '@/features/politics/PoliticsPanel';
 import { MapPanel } from '@/features/world-map/WorldMap';
 import { EventModal } from '@/features/events/EventModal';
 import { LogPanel } from '@/features/events/LogPanel';
+import { ToastStack } from '@/features/events/ToastStack';
 
 const TABS = [
   { id: 'clicker', label: '🏛 Власть' },
@@ -103,6 +104,7 @@ export function App() {
       </main>
 
       <EventModal />
+      <ToastStack />
     </div>
   );
 }

@@ -664,6 +664,46 @@ h1, h2, h3 {
   color: #44506b;
 }
 
+/* ---------- Toasts ---------- */
+
+.toast-stack {
+  position: fixed;
+  right: 12px;
+  bottom: 78px;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 24px));
+}
+
+@media (min-width: 720px) {
+  .toast-stack {
+    bottom: 20px;
+  }
+}
+
+.toast {
+  background: var(--white);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-sm);
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  animation: toastIn 0.2s ease-out;
+}
+
+@keyframes toastIn {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.toast--good { background: var(--ok-bg); }
+.toast--bad { background: var(--danger-bg); }
+.toast--war { background: #fff0d6; }
+.toast--event { background: var(--sky-light); }
+
 /* ---------- Footer / stats ---------- */
 
 .stat-strip {
