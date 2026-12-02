@@ -183,6 +183,7 @@ export function CountrySelection() {
               key={m.id}
               type="button"
               className={`btn btn--sm ${mapVersion === m.id ? 'btn--blue' : ''}`}
+              aria-pressed={mapVersion === m.id}
               onClick={() => { updateMenuSettings({ mapVersion: m.id }); sfx('click'); }}
             >
               {m.historical ? 'Старая' : 'Новая'}
@@ -238,6 +239,7 @@ export function CountrySelection() {
                 x={r.labelX}
                 y={r.labelY}
                 textAnchor="middle"
+                fontSize={2.1 / scale}
               >
                 {r.flag} {r.name}
               </text>

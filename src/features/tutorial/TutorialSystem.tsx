@@ -191,7 +191,7 @@ export function TutorialSystem() {
 
       {tab !== def.tab && def.tab && (
         <div className="tutorial__navhint">
-          Откройте раздел «{def.tab === 'clicker' ? 'Власть' : def.tab === 'economy' ? 'Экономика' : def.tab === 'military' ? 'Армия' : def.tab === 'diplomacy' ? 'Дипломатия' : def.tab === 'map' ? 'Карта' : 'Настройки'}»
+          Откройте раздел «{def.tab === 'clicker' ? 'Главная' : def.tab === 'economy' ? 'Экономика' : def.tab === 'military' ? 'Армия' : def.tab === 'diplomacy' ? 'Дипломатия' : def.tab === 'map' ? 'Карта' : 'Настройки'}»
         </div>
       )}
     </div>

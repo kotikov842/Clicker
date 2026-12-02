@@ -7,7 +7,7 @@
 #   ANDROID_JAR — путь к platforms/android-34/android.jar
 #   JDK       — путь к JDK (по умолчанию берётся java/javac из PATH)
 #
-# Результат: ../rpdcg-clicker-v1.2.apk в корне репозитория.
+# Результат: ../rpdcg-clicker-v1.3.apk в корне репозитория.
 
 set -euo pipefail
 
@@ -76,8 +76,8 @@ if [ ! -f "$KS" ]; then
 fi
 "$BT/apksigner" sign \
   --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-  --out "$ROOT/rpdcg-clicker-v1.2.apk" \
+  --out "$ROOT/rpdcg-clicker-v1.3.apk" \
   "$BUILD/aligned.apk"
 
-"$BT/apksigner" verify --print-certs "$ROOT/rpdcg-clicker-v1.2.apk" | head -4
-echo "==> Готово: $ROOT/rpdcg-clicker-v1.2.apk"
+"$BT/apksigner" verify --print-certs "$ROOT/rpdcg-clicker-v1.3.apk" | head -4
+echo "==> Готово: $ROOT/rpdcg-clicker-v1.3.apk"
