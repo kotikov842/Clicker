@@ -28,6 +28,8 @@ mkdir -p "$BUILD/gen" "$BUILD/classes" "$BUILD/dex" "$BUILD/assets"
 
 echo "==> Сборка веб-приложения (относительные пути для WebView)"
 (cd "$ROOT" && npx vite build --base=./ >/dev/null)
+echo "==> Инлайн JS/CSS в index.html (file:// блокирует module-импорты)"
+node "$ROOT/android/inline-assets.mjs" "$ROOT/dist"
 cp -r "$ROOT/dist/." "$BUILD/assets/"
 
 echo "==> Компиляция ресурсов (aapt2 compile)"

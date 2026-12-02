@@ -55,7 +55,7 @@ export function App() {
         <div className="topbar__stripes" aria-hidden="true" />
         <div className="topbar__inner">
           <h1 className="topbar__title">
-            <img src="/logo/logo.svg" alt="РПДПГ" />
+            <img src="logo/logo.svg" alt="РПДПГ" />
             <span className="topbar__name">КЛИК ДЕРЖАВЫ</span>
             <span className="topbar__sub">РПДПГ · {profile.flag} {profile.name}</span>
           </h1>
