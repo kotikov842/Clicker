@@ -1,108 +1,115 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '@/store/useGameStore';
+import { useShellStore } from '@/store/useShellStore';
 import { computeRates } from '@/services/economy';
-import { formatNumber, formatSigned } from '@/services/format';
-import { ClickerPanel } from '@/features/clicker/ClickerPanel';
+import { formatSigned } from '@/services/format';
+import { sfx } from '@/services/sound';
+import { MainMenu } from '@/features/main-menu/MainMenu';
+import { CountrySelection } from '@/features/new-game/CountrySelection';
+import { NewGameSetup } from '@/features/new-game/NewGameSetup';
+import { TutorialSystem } from '@/features/tutorial/TutorialSystem';
+import { Dashboard } from '@/features/dashboard/Dashboard';
 import { EconomyPanel } from '@/features/economy/EconomyPanel';
+import { SciencePanel } from '@/features/science/SciencePanel';
+import { CountryPanel } from '@/features/country/CountryPanel';
 import { MilitaryPanel } from '@/features/military/MilitaryPanel';
 import { DiplomacyPanel } from '@/features/diplomacy/DiplomacyPanel';
 import { PoliticsPanel } from '@/features/politics/PoliticsPanel';
+import { WorldPanel } from '@/features/world/WorldPanel';
+import { SettingsPanel } from '@/features/settings/SettingsPanel';
 import { MapPanel } from '@/features/world-map/WorldMap';
 import { EventModal } from '@/features/events/EventModal';
 import { LogPanel } from '@/features/events/LogPanel';
+import { ToastStack } from '@/features/events/ToastStack';
+import {
+  AppHeader,
+  ResourceBar,
+  BottomNavigation,
+  MoreMenu,
+  SideNavigation,
+} from '@/components/layout';
 
-const TABS = [
-  { id: 'clicker', label: '🏛 Власть' },
-  { id: 'economy', label: '💰 Экономика' },
-  { id: 'map', label: '🗺 Карта' },
-  { id: 'military', label: '🎖 Армия' },
-  { id: 'diplomacy', label: '🤝 Дипломатия' },
-  { id: 'politics', label: '⚖ Политика' },
-  { id: 'log', label: '📜 Журнал' },
-] as const;
-
-type TabId = (typeof TABS)[number]['id'];
-
-export function App() {
-  const [tab, setTab] = useState<TabId>('clicker');
-  const tick = useGameStore((s) => s.tick);
-
-  const money = useGameStore((s) => s.resources.money);
-  const influence = useGameStore((s) => s.resources.influence);
-  const materiel = useGameStore((s) => s.resources.materiel);
-  const stability = useGameStore((s) => s.resources.stability);
-  const support = useGameStore((s) => s.resources.support);
+function GameScreen() {
+  const tab = useGameStore((s) => s.tab);
+  const setTab = useGameStore((s) => s.setTab);
   const rates = useGameStore(computeRates);
+  const setPhase = useShellStore((s) => s.setPhase);
+  const [moreOpen, setMoreOpen] = useState(false);
 
-  useEffect(() => {
-    const interval = window.setInterval(() => tick(), 500);
-    return () => window.clearInterval(interval);
-  }, [tick]);
+  function navigate(id: string) {
+    setTab(id);
+    setMoreOpen(false);
+    window.scrollTo({ top: 0 });
+  }
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <h1 className="topbar__title">
-          <img src="/logo/logo.svg" alt="РПДПГ" />
-          РПДПГ
-        </h1>
-        <div className="hint" style={{ color: 'var(--sky-light)', textAlign: 'right' }}>
-          Политическая стратегия-кликер
-        </div>
-      </header>
+    <>
+      <AppHeader onMenu={() => { sfx('open'); setPhase('menu'); }} />
+      <ResourceBar />
 
-      <div className="resbar">
-        <div className="res-chip">
-          <span className="res-chip__label">Деньги ₽</span>
-          <span className="res-chip__value">{formatNumber(money)}</span>
-          <span className={`res-chip__rate ${rates.moneyPerSec >= 0 ? 'res-chip__rate--plus' : 'res-chip__rate--minus'}`}>
-            {formatSigned(rates.moneyPerSec)}/с
-          </span>
+      {rates.moneyPerSec < 0 && (
+        <div className="deficit-banner">
+          ⚠ Дефицит бюджета: {formatSigned(rates.moneyPerSec)} ₽/с. Казна сокращается!
         </div>
-        <div className="res-chip">
-          <span className="res-chip__label">Влияние ✦</span>
-          <span className="res-chip__value">{formatNumber(influence)}</span>
-          <span className="res-chip__rate res-chip__rate--plus">{formatSigned(rates.influencePerSec)}/с</span>
-        </div>
-        <div className="res-chip">
-          <span className="res-chip__label">Материалы ⚙</span>
-          <span className="res-chip__value">{formatNumber(materiel)}</span>
-          <span className="res-chip__rate res-chip__rate--plus">{formatSigned(rates.materielPerSec)}/с</span>
-        </div>
-        <div className="res-chip">
-          <span className="res-chip__label">Стабильность</span>
-          <span className="res-chip__value">{Math.round(stability)}%</span>
-        </div>
-        <div className="res-chip">
-          <span className="res-chip__label">Поддержка</span>
-          <span className="res-chip__value">{Math.round(support)}%</span>
-        </div>
-      </div>
+      )}
 
-      <nav className="tabbar">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className={`tabbar__btn${tab === t.id ? ' tabbar__btn--active' : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
+      <SideNavigation tab={tab} onNavigate={navigate} />
+
+      <div
+        className={`moremenu-backdrop${moreOpen ? ' moremenu-backdrop--show' : ''}`}
+        onClick={() => setMoreOpen(false)}
+        aria-hidden="true"
+      />
+      <MoreMenu open={moreOpen} tab={tab} onNavigate={navigate} />
+      <BottomNavigation
+        tab={tab}
+        moreOpen={moreOpen}
+        onNavigate={navigate}
+        onToggleMore={() => setMoreOpen((v) => !v)}
+      />
 
       <main>
-        {tab === 'clicker' && <ClickerPanel />}
+        {tab === 'clicker' && <Dashboard />}
+        {tab === 'country' && <CountryPanel />}
         {tab === 'economy' && <EconomyPanel />}
-        {tab === 'map' && <MapPanel />}
+        {tab === 'science' && <SciencePanel />}
         {tab === 'military' && <MilitaryPanel />}
+        {tab === 'map' && <MapPanel />}
         {tab === 'diplomacy' && <DiplomacyPanel />}
         {tab === 'politics' && <PoliticsPanel />}
+        {tab === 'world' && <WorldPanel />}
         {tab === 'log' && <LogPanel />}
+        {tab === 'settings' && <SettingsPanel />}
       </main>
 
       <EventModal />
+      <ToastStack />
+      <TutorialSystem />
+    </>
+  );
+}
+
+export function App() {
+  const phase = useShellStore((s) => s.phase);
+  const animationsOn = useShellStore((s) => s.menuSettings.animationsOn);
+  const uiScale = useShellStore((s) => s.menuSettings.uiScale);
+
+  useEffect(() => {
+    const tick = useGameStore.getState().tick;
+    if (phase !== 'game') return;
+    const interval = window.setInterval(() => tick(), 500);
+    return () => window.clearInterval(interval);
+  }, [phase]);
+
+  return (
+    <div
+      className={`app-shell${animationsOn ? '' : ' no-anim'}`}
+      style={{ fontSize: `${uiScale}%` }}
+    >
+      {phase === 'menu' && <MainMenu />}
+      {phase === 'selection' && <CountrySelection />}
+      {phase === 'setup' && <NewGameSetup />}
+      {phase === 'game' && <div className="app"><GameScreen /></div>}
     </div>
   );
 }
